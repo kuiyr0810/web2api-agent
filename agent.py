@@ -10,6 +10,7 @@ class SimpleAgent:
         self.memory = AgentMemory()
         self.memory.set_brain(self.brain)
         self.tools = AgentTools
+        self.enable_tools = True  # 工具调用开关
 
         self.tool_definitions = """
 可用工具列表：
@@ -33,13 +34,15 @@ class SimpleAgent:
 
         memory_context = self.memory.get_context()
 
-        tool_decision = self._let_llm_choose_tool(user_task, memory_context)
+        # 根据开关决定是否进行工具判断
+        if self.enable_tools:
+            tool_decision = self._let_llm_choose_tool(user_task, memory_context)
 
-        if tool_decision["tool"] != "none":
-            tool_result = self._execute_tool(tool_decision)
-            print(f"[工具调用] {tool_decision['tool']} -> {tool_result}")
+            if tool_decision["tool"] != "none":
+                tool_result = self._execute_tool(tool_decision)
+                print(f"[工具调用] {tool_decision['tool']} -> {tool_result}")
 
-            prompt = f"""
+                prompt = f"""
 对话历史摘要：
 {memory_context}
 
@@ -48,8 +51,18 @@ class SimpleAgent:
 
 请根据工具结果，用自然友好的语言回答用户。
 """
+            else:
+                print("[系统] LLM决定不调用工具，直接回答")
+                prompt = f"""
+对话历史摘要：
+{memory_context}
+
+用户问题：{user_task}
+
+请直接回答用户的问题，语言自然友好。
+"""
         else:
-            print("[系统] LLM决定不调用工具，直接回答")
+            print("[系统] 工具调用已关闭，直接回答")
             prompt = f"""
 对话历史摘要：
 {memory_context}
@@ -117,6 +130,14 @@ class SimpleAgent:
 
     def get_current_model(self):
         return self.brain.model
+
+    def toggle_tools(self):
+        self.enable_tools = not self.enable_tools
+        status = "开启" if self.enable_tools else "关闭"
+        return f"工具调用已{status}"
+
+    def is_tools_enabled(self):
+        return self.enable_tools
 
 if __name__ == "__main__":
     agent = SimpleAgent()
